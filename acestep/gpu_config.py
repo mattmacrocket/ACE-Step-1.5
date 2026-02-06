@@ -142,6 +142,14 @@ def get_gpu_memory_gb() -> float:
             total_memory = torch.xpu.get_device_properties(0).total_memory
             memory_gb = total_memory / (1024**3)  # Convert bytes to GB
             return memory_gb
+        elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+            # Apple Silicon: GPU uses unified memory shared with CPU.
+            # Use 75% of total system memory as the GPU budget since the
+            # OS and other applications need the remainder.
+            total_memory = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+            memory_gb = (total_memory / (1024**3)) * 0.75
+            logger.info(f"Apple Silicon detected: {total_memory / (1024**3):.1f}GB unified memory, using {memory_gb:.1f}GB as GPU budget")
+            return memory_gb
         else:
             return 0
     except Exception as e:
